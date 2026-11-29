@@ -215,9 +215,9 @@ export function inputLabel(code, inputs = INPUTS) {
   );
 }
 
-/** Label of a listening mode code. */
-export function listeningModeLabel(code) {
-  return LISTENING_MODES.find((mode) => mode.code === code)?.label ?? `Mode ${code}`;
+/** Label of a listening mode code, in a receiver's list or the ISCP one. */
+export function listeningModeLabel(code, modes = LISTENING_MODES) {
+  return modes.find((mode) => mode.code === code)?.label ?? `Mode ${code}`;
 }
 
 /**

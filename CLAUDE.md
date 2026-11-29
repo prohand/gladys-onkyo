@@ -6,7 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A Gladys Assistant **external integration** (Node 22+, ESM, no build step, one runtime
 dependency: `@gladysassistant/integration-sdk`) for **Onkyo network AV receivers** (and the
-Integra / Pioneer models speaking the same eISCP protocol). Local only: TCP and UDP port 60128,
+Integra / Pioneer models speaking the same eISCP protocol, plus older Pioneer models speaking the
+legacy Pioneer protocol on port 8102, translated to ISCP). Local only: TCP and UDP port 60128,
 no account, no cloud. Gladys 5.1+ adds scene triggers (input changed, new track, receiver
 online/offline), scene actions (play an input, mute, listening mode, raw command) and a
 "receiver" widget; Gladys 5.3+ (the manifest floor, `>=5.3.0`) makes the main zone a music
@@ -46,6 +47,9 @@ src/onkyo/discovery.js     LAN scan through the core, typed hosts (UDP then TCP/
 src/onkyo/nri.js           the receiver's XML self-description (zones, named inputs)
 src/onkyo/codes.js         zones, inputs, listening modes, volume scale, NST / NTM parsing
 src/onkyo/jacketArt.js     NJA jacket art packets -> one image (or a link, or none)
+src/onkyo/pioneer.js       legacy Pioneer protocol (port 8102): ISCP <-> Pioneer lines, its
+                           inputs and listening modes in the ISCP code space
+src/onkyo/pioneerConnection.js  EiscpConnection subclass speaking it (encode / parser hooks)
 src/artwork.js             covers kept in memory by key, served to onMusicGetArtwork
 src/capabilities/          Gladys 5.1 scene actions, widget, Configuration buttons
 ```
@@ -53,7 +57,9 @@ src/capabilities/          Gladys 5.1 scene actions, widget, Configuration butto
 ### Invariants worth knowing
 
 - **External ids rest on the MAC address** (`ECN` discovery reply or NRI `macaddress`), never on
-  the IP: DHCP moves receivers, `hub.ensure()` follows them (`moveTo`). Device types `receiver`,
+  the IP: DHCP moves receivers, `hub.ensure()` follows them (`moveTo`). Sole exception: a legacy
+  Pioneer (`protocol: 'pioneer'`, device param `PROTOCOL`) never tells its MAC, its id is
+  `pioneer-<typed host>`. Device types `receiver`,
   `zone2`, `zone3` and the feature keys in `FEATURES` are forever.
 - **The container cannot broadcast to the LAN**: discovery goes through
   `gladys.scanNetwork('udp-active-broadcast', { port: 60128 })` (declared in the manifest
@@ -73,6 +79,12 @@ src/capabilities/          Gladys 5.1 scene actions, widget, Configuration butto
   input; scene actions never fire triggers. First connection and first track after a connection
   are not events.
 - **Receivers drop orders sent too close together**: writes are queued with a small gap.
+- **Legacy Pioneer = translation, not a second code path**: `PioneerConnection` encodes ISCP
+  commands as Pioneer lines and parses Pioneer lines into ISCP messages; inputs and listening
+  modes keep ISCP codes (Pioneer-only ones use codes ISCP leaves unused: `5n` HDMI, `Ax`
+  inputs, `Ex` modes), so the static scene option lists mean the same on both. Main zone only,
+  no network player, volume scale fixed at 185 (`receiver.volumeSteps` overrides
+  `volume_resolution`). An ISCP question it cannot ask is skipped; an order is refused.
 - **Every feature declares `min`/`max`** (NOT NULL in Gladys), text features included (0/0).
 - The NRI answer is a large XML document: never log it whole.
 - **Music player** (main zone only: the receiver has ONE network player, NTC / NST / NTI...):
@@ -100,6 +112,7 @@ Texts are `{ en, fr, de, es }` objects (labels, descriptions, placeholders, opti
 No hardware, no network: `test/helpers/fakeReceiver.js` is a pretend receiver behind a pretend
 TCP socket (answers queries and orders — NTC play/pause/stop with the NST that follows, NJAREQ
 with its `jacketArt` lines —, `push()` simulates the remote, `drop()` the cable),
+`test/helpers/fakePioneer.js` is its legacy Pioneer twin (port 8102 lines),
 `test/helpers/hubSetup.js` wires a hub to it and to `test/helpers/fakeGladys.js`.
 
 ## Conventions

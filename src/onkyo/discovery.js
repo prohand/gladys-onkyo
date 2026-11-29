@@ -12,6 +12,10 @@
 // Unicast does cross the bridge: a receiver typed by hand in the
 // configuration (another subnet, a VLAN, a core too old for mediated
 // discovery) is asked directly, the same question, at its own address.
+//
+// A Pioneer from before eISCP (legacy protocol, see pioneer.js) answers no
+// discovery at all: it is only found typed by hand. When nothing answers eISCP
+// at a typed address, its ports 8102 then 23 are tried.
 // -----------------------------------------------------------------------------
 
 import dgram from 'node:dgram';
@@ -19,6 +23,8 @@ import { createLogger } from '@gladysassistant/integration-sdk';
 import { EiscpConnection } from './connection.js';
 import { buildDiscoveryPacket, EISCP_PORT, parseDiscoveryReply } from './eiscp.js';
 import { parseNri } from './nri.js';
+import { PIONEER_PORTS, pioneerId } from './pioneer.js';
+import { PioneerConnection } from './pioneerConnection.js';
 
 const logger = createLogger({ name: 'discovery' });
 
@@ -78,17 +84,82 @@ export function parseHosts(text) {
 
 /**
  * Ask ONE receiver who it is, in unicast UDP, then over TCP (NRI) when UDP
- * gets no answer (a firewall between VLANs often lets TCP through only).
+ * gets no answer (a firewall between VLANs often lets TCP through only), then
+ * as a legacy Pioneer. A Pioneer port typed (`:8102`, `:23`) goes straight to
+ * the legacy protocol.
  * @param {{ host: string, port: number }} target
  * @param {object} [options]
- * @returns {Promise<{ id: string, host: string, port: number, model: string } | null>}
+ * @returns {Promise<{ id: string, host: string, port: number, model: string,
+ *   protocol?: 'pioneer' } | null>}
  */
 export async function probeHost(target, options = {}) {
+  if (PIONEER_PORTS.includes(target.port)) {
+    return probePioneer(target, options).catch(() => null);
+  }
   const viaUdp = await probeUdp(target, options).catch(() => null);
   if (viaUdp) {
     return viaUdp;
   }
-  return probeTcp(target, options).catch(() => null);
+  const viaTcp = await probeTcp(target, options).catch(() => null);
+  if (viaTcp || target.port !== EISCP_PORT) {
+    return viaTcp;
+  }
+  for (const port of PIONEER_PORTS) {
+    const legacy = await probePioneer({ host: target.host, port }, options).catch(() => null);
+    if (legacy) {
+      return legacy;
+    }
+  }
+  return null;
+}
+
+/**
+ * Ask a legacy Pioneer its power state (`?P`): an answer (`PWR0`, `PWR1`)
+ * says it is one. Its model, if it tells it (`?RGD`), names the device.
+ */
+export async function probePioneer({ host, port }, { timeoutMs = 4000, tcpSocketFactory } = {}) {
+  const connection = new PioneerConnection({
+    host,
+    port,
+    socketFactory: tcpSocketFactory,
+    connectTimeoutMs: timeoutMs,
+    reconnectBaseMs: 60000,
+  });
+  try {
+    connection.start();
+    await waitOnline(connection, timeoutMs);
+    await connection.query('PWRQSTN', timeoutMs);
+    const model = await connection.readModel(Math.min(timeoutMs, 2000));
+    logger.info(`Legacy Pioneer receiver at ${host}:${port}${model ? ` (${model})` : ''}`);
+    return { id: pioneerId(host), host, port, model, protocol: 'pioneer' };
+  } finally {
+    connection.stop();
+  }
+}
+
+// Connected, or failed: a refused port does not wait for the timeout.
+function waitOnline(connection, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      clearTimeout(timer);
+      connection.off('online', onOnline);
+      connection.off('closed', onClosed);
+    };
+    const onOnline = () => {
+      cleanup();
+      resolve();
+    };
+    const onClosed = () => {
+      cleanup();
+      reject(new Error(connection.lastError ?? 'closed'));
+    };
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error('timeout'));
+    }, timeoutMs);
+    connection.on('online', onOnline);
+    connection.on('closed', onClosed);
+  });
 }
 
 function probeUdp({ host, port }, { timeoutMs = 2000, socketFactory } = {}) {
@@ -134,13 +205,7 @@ async function probeTcp({ host, port }, { timeoutMs = 4000, tcpSocketFactory } =
   });
   try {
     connection.start();
-    await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);
-      connection.once('online', () => {
-        clearTimeout(timer);
-        resolve();
-      });
-    });
+    await waitOnline(connection, timeoutMs);
     const answer = await connection.query('NRIQSTN', timeoutMs);
     const description = parseNri(answer.value);
     if (!description?.id) {

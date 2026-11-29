@@ -2,7 +2,8 @@
 
 Diese Integration steuert **Onkyo-AV-Receiver im Netzwerk** aus Gladys heraus,
 ebenso die Modelle von **Integra** und die neueren von **Pioneer**, die dasselbe
-Protokoll (eISCP) sprechen.
+Protokoll (eISCP) sprechen — und die **älteren Pioneer**-Modelle (2010–2015),
+die stattdessen das alte Pioneer-Protokoll nutzen (siehe unten).
 
 Alles bleibt **lokal**: Gladys spricht direkt in deinem Netzwerk mit dem
 Receiver (Port 60128). Kein Konto, keine Cloud, kein Internet.
@@ -34,6 +35,31 @@ und warte eine Minute.
 Der Receiver erscheint nicht? Er befindet sich vielleicht in einem anderen
 Subnetz oder einem VLAN: Gib seine IP unter **Adressen der Receiver** ein
 (mehrere durch Kommas getrennt), speichere und starte die Suche erneut.
+
+## Ältere Pioneer-Receiver (Port 8102)
+
+Pioneer-Receiver von etwa 2010 bis 2015 (VSX-5xx/8xx/9xx, SC-LX…, z. B. der
+VSX-528) sprechen kein eISCP: Sie nutzen das alte Pioneer-Protokoll auf Port
+8102 (23 bei den ältesten). Auch sie funktionieren, mit ein paar Unterschieden:
+
+- Der Tab „Entdecken“ findet sie nicht: Gib ihre IP unter **Adressen der
+  Receiver** ein. Antwortet auf Port 60128 nichts, probiert die Integration die
+  Pioneer-Ports von selbst; `192.168.1.50:8102` (oder `:23`) erzwingt es.
+- Gib ihnen eine **feste IP** oder einen Hostnamen: Dieses Protokoll nennt die
+  MAC-Adresse nicht, das Gerät hängt an der eingegebenen Adresse.
+- Aktiviere am Receiver **Netzwerk-Standby** (Netzwerkeinstellungen), sonst
+  verliert Gladys ihn im Standby und kann ihn nicht einschalten.
+- Ein Gerät, die **Hauptzone**: Ein/Aus, Lautstärke, Stummschaltung, Eingang,
+  Wiedergabemodus. Keine Zone 2/3, kein Netzwerk-Player, keine Tuner-Speicherplätze.
+- Die Lautstärke folgt der Skala des Receivers (0 bis 185, oben +12 dB): Die
+  Einstellung „Lautstärkeskala“ gilt nicht, „Maximale Lautstärke“ schon
+  (80 % = 148, also −6,5 dB im Display).
+- Die Eingangsliste ist die des Receivers, mit den Namen, die du vergeben hast.
+  In der Szenenaktion „Eingang abspielen“ wählen die Standardnamen den passenden
+  Pioneer-Eingang (CD, TV → TV/SAT, BD/DVD → BD…); die HDMI-Eingänge stehen in
+  der Liste des Geräts.
+- „ISCP-Befehl senden“ nimmt die übersetzten Befehle an: `PWR`, `MVL`, `AMT`,
+  `SLI`, `LMD`.
 
 ## Einstellungen
 
@@ -155,6 +181,7 @@ genau wie die Szenen-Aktion. Dieses Formular erfordert Gladys 5.2 oder neuer
 | „Nicht erreichbar“, sobald er im Standby ist   | Aktiviere Netzwerk-Standby (siehe oben).                                                                                                |
 | Die Lautstärke passt nicht zur Anzeige         | Stelle die „Lautstärkeskala des Receivers“ ein (meist 80 oder 200).                                                                     |
 | Ein Eingang fehlt in der Liste                 | Ältere Modelle melden ihre Eingänge nicht: Dann wird die Standardliste verwendet. Nutze „ISCP-Befehl senden“ mit `SLIxx`.               |
+| Ein älterer Pioneer wird nicht gefunden        | Siehe „Ältere Pioneer-Receiver“: IP eingeben, Netzwerk-Standby aktivieren, prüfen, ob Port 8102 antwortet.                              |
 | Play/Pause bewirken nichts                     | Diese Tasten steuern den eigenen Netzwerk-/USB-/Bluetooth-Player des Receivers, keine HDMI-Quelle.                                      |
 | Kein Cover in der Musik-Box                    | Ältere Modelle schicken ihre Cover als BMP-Bilder, die Gladys nicht anzeigen kann. Ein Cover gibt es nur für Netzwerk- und USB-Quellen. |
 

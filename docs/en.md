@@ -2,7 +2,8 @@
 
 This integration drives **Onkyo network AV receivers** from Gladys, as well as
 the **Integra** and recent **Pioneer** models that speak the same protocol
-(eISCP).
+(eISCP) — and the **older Pioneer** models (2010–2015) that use Pioneer's
+legacy protocol instead (see below).
 
 Everything stays **local**: Gladys talks to the receiver directly on your
 network (port 60128). No account, no cloud, no Internet.
@@ -31,6 +32,31 @@ open, the receiver may refuse Gladys. Close the app and wait a minute.
 The receiver does not show up? It may sit on another subnet or a VLAN: type its
 IP in **Receiver addresses** (several separated by commas), save, then run the
 discovery again.
+
+## Older Pioneer receivers (port 8102)
+
+Pioneer receivers from about 2010 to 2015 (VSX-5xx/8xx/9xx, SC-LX…, e.g.
+VSX-528) do not speak eISCP: they use Pioneer's legacy protocol on port 8102
+(23 on the oldest). They work too, with a few differences:
+
+- The Discover tab cannot find them: type their IP in **Receiver addresses**.
+  When nothing answers on port 60128, the integration tries the Pioneer ports
+  by itself; `192.168.1.50:8102` (or `:23`) forces it.
+- Give them a **fixed IP**, or type a host name: this protocol does not tell
+  the MAC address, so the device is tied to the address typed.
+- Turn on **Network Standby** on the receiver (network settings), or Gladys
+  loses it in standby and cannot switch it on.
+- One device, the **main zone**: power, volume, mute, input, listening mode.
+  No zone 2/3, no network player, no tuner preset.
+- The volume uses the receiver's own scale (0 to 185, +12 dB at the top): the
+  "Volume scale" setting does not apply, "Maximum volume" does (80 % = 148,
+  i.e. −6.5 dB on the display).
+- The input list is the one the receiver gives, with the names you set. In
+  the "Play an input" scene action, the standard names select the matching
+  Pioneer input (CD, TV → TV/SAT, BD/DVD → BD…); the HDMI inputs are in the
+  device's own list.
+- "Send an ISCP command" accepts the translated commands: `PWR`, `MVL`, `AMT`,
+  `SLI`, `LMD`.
 
 ## Settings
 
@@ -144,6 +170,7 @@ Gladys 5.2 or later (the integration requires 5.3).
 | "Unreachable" as soon as it is in standby | Turn on network standby (see above).                                                                                       |
 | The volume does not match the display     | Set "Volume scale of the receiver" (80 or 200 most of the time).                                                           |
 | An input is missing from the list         | Older models do not announce their inputs: the standard list is used. Use "Send an ISCP command" with `SLIxx`.             |
+| An older Pioneer is not found             | See "Older Pioneer receivers": type its IP, turn on its network standby, check that port 8102 answers.                     |
 | Play/Pause do nothing                     | These keys drive the receiver's own network/USB/Bluetooth player, not an HDMI source.                                      |
 | No cover in the music box                 | Older models send their covers as BMP images, which Gladys cannot show. The cover only exists for network and USB sources. |
 

@@ -11,6 +11,11 @@
 // External ids are built on the receiver's MAC address (what it answers to the
 // discovery query): an IP changes with DHCP, a MAC does not. Feature keys are
 // forever too: renaming one orphans the history and the scenes built on it.
+//
+// A legacy Pioneer (port 8102, see onkyo/pioneer.js) is the exception: its
+// protocol never tells the MAC, its id rests on the address typed. It has one
+// zone here and no network player: its device has neither the player buttons,
+// nor the tuner preset, nor the music features.
 // -----------------------------------------------------------------------------
 
 import {
@@ -66,6 +71,9 @@ export function zoneIds(gladys, receiverId, zone) {
  * @returns {string[]}
  */
 export function zonesFor(receiver, config) {
+  if (receiver.protocol === 'pioneer') {
+    return ['main'];
+  }
   if (config.zones !== 'auto') {
     return ZONE_KEYS.slice(0, Number(config.zones));
   }
@@ -82,7 +90,7 @@ export function inputOptions(receiver, zone) {
   const declared = (receiver.description?.inputs ?? []).filter((input) =>
     input.zones.includes(zone),
   );
-  const list = declared.length > 0 ? declared : INPUTS;
+  const list = declared.length > 0 ? declared : (receiver.fallbackInputs ?? INPUTS);
   const withExtra =
     zone !== 'main' && !list.some((input) => input.code === ZONE_EXTRA_INPUTS[0].code)
       ? [...list, ...ZONE_EXTRA_INPUTS]
@@ -94,8 +102,8 @@ export function inputOptions(receiver, zone) {
   }));
 }
 
-export function listeningModeOptions() {
-  return LISTENING_MODES.map((mode, index) => ({
+export function listeningModeOptions(receiver = {}) {
+  return (receiver.listeningModes ?? LISTENING_MODES).map((mode, index) => ({
     value: mode.code,
     label: mode.label,
     sort_order: index,
@@ -164,7 +172,8 @@ function musicFeatures(ids) {
 
 /** Brand + model, the default name of the device. */
 export function receiverName(receiver) {
-  const brand = receiver.description?.brand || 'Onkyo';
+  const brand =
+    receiver.description?.brand || (receiver.protocol === 'pioneer' ? 'Pioneer' : 'Onkyo');
   const model = receiver.model || receiver.description?.model || 'AV receiver';
   return model.toLowerCase().startsWith(brand.toLowerCase()) ? model : `${brand} ${model}`;
 }
@@ -220,19 +229,22 @@ export function buildZoneDevice(gladys, receiver, zone) {
   ];
 
   if (zone === 'main') {
+    features.push({
+      name: 'Listening mode',
+      external_id: ids.feature(FEATURES.LISTENING_MODE),
+      category: CATEGORIES.TEXT,
+      type: TYPES.TEXT.SELECT,
+      min: 0,
+      max: 0,
+      read_only: false,
+      has_feedback: true,
+      keep_history: false,
+      supported_options: listeningModeOptions(receiver),
+    });
+  }
+
+  if (zone === 'main' && receiver.protocol !== 'pioneer') {
     features.push(
-      {
-        name: 'Listening mode',
-        external_id: ids.feature(FEATURES.LISTENING_MODE),
-        category: CATEGORIES.TEXT,
-        type: TYPES.TEXT.SELECT,
-        min: 0,
-        max: 0,
-        read_only: false,
-        has_feedback: true,
-        keep_history: false,
-        supported_options: listeningModeOptions(),
-      },
       pushButton(ids, FEATURES.PLAY, 'Play', TYPES.TELEVISION.PLAY),
       pushButton(ids, FEATURES.PAUSE, 'Pause', TYPES.TELEVISION.PAUSE),
       pushButton(ids, FEATURES.STOP, 'Stop', TYPES.TELEVISION.STOP),
@@ -264,18 +276,18 @@ export function buildZoneDevice(gladys, receiver, zone) {
     );
   }
 
-  return {
-    name,
-    external_id: ids.device,
-    params: [
-      { name: 'IP_ADDRESS', value: receiver.host },
-      { name: 'PORT', value: String(receiver.port) },
-      { name: 'RECEIVER_ID', value: receiver.id },
-      { name: 'ZONE', value: zone },
-      { name: 'MODEL', value: receiver.model || '' },
-    ],
-    features,
-  };
+  const params = [
+    { name: 'IP_ADDRESS', value: receiver.host },
+    { name: 'PORT', value: String(receiver.port) },
+    { name: 'RECEIVER_ID', value: receiver.id },
+    { name: 'ZONE', value: zone },
+    { name: 'MODEL', value: receiver.model || '' },
+  ];
+  if (receiver.protocol === 'pioneer') {
+    // Read back at startup: the receiver is reconnected in the right protocol.
+    params.push({ name: 'PROTOCOL', value: 'pioneer' });
+  }
+  return { name, external_id: ids.device, params, features };
 }
 
 /** Every zone device of every receiver. */
@@ -316,7 +328,8 @@ export function locateDevice(gladys, receiverIds, deviceExternalId) {
 /**
  * The receivers the user already created, read back from their device params:
  * at startup they are known before any scan.
- * @returns {Array<{ id: string, host: string, port: number, model: string }>}
+ * @returns {Array<{ id: string, host: string, port: number, model: string,
+ *   protocol?: 'pioneer' }>}
  */
 export function receiversFromDevices(devices) {
   const found = new Map();
@@ -330,6 +343,7 @@ export function receiversFromDevices(devices) {
       host: params.IP_ADDRESS,
       port: Number(params.PORT) || undefined,
       model: params.MODEL ?? '',
+      ...(params.PROTOCOL === 'pioneer' ? { protocol: 'pioneer' } : {}),
     });
   }
   return [...found.values()];

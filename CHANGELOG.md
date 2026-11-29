@@ -6,6 +6,10 @@ All notable changes to this integration are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Older Pioneer receivers (about 2010–2015: VSX-528, VSX-5xx/8xx/9xx, SC-LX…) that speak Pioneer's legacy protocol on port 8102 (or 23) instead of eISCP (#1). Type the receiver's IP in **Receiver addresses**: when nothing answers on port 60128, the Pioneer ports are tried (`IP:8102` forces it). Main zone only: power, volume (the receiver's 0–185 scale, under the maximum volume), mute, input (the receiver's own list and names) and listening mode, all confirmed by the receiver. No discovery, zone 2/3 or network player on this protocol.
+
 ## [1.3.3] - 2026-11-16
 
 - Maintenance release, no functional change.

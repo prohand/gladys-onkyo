@@ -71,10 +71,10 @@
         "es": "Direcciones de los receptores"
       },
       "description": {
-        "en": "Only for a receiver the Discover tab does not find (another subnet, a VLAN): its IP address, several separated by commas. A fixed IP in your router is recommended.",
-        "fr": "Uniquement pour un ampli que l'onglet Découverte ne trouve pas (autre sous-réseau, VLAN) : son adresse IP, plusieurs séparées par des virgules. Une IP fixe dans votre box est conseillée.",
-        "de": "Nur für einen Receiver, den der Tab „Entdecken“ nicht findet (anderes Subnetz, VLAN): seine IP-Adresse, mehrere durch Kommas getrennt. Eine feste IP in deinem Router wird empfohlen.",
-        "es": "Solo para un receptor que la pestaña «Descubrir» no encuentra (otra subred, una VLAN): su dirección IP, varias separadas por comas. Se recomienda una IP fija en su router."
+        "en": "Only for a receiver the Discover tab does not find (another subnet, a VLAN, an older Pioneer using port 8102): its IP address, several separated by commas. A fixed IP in your router is recommended.",
+        "fr": "Uniquement pour un ampli que l'onglet Découverte ne trouve pas (autre sous-réseau, VLAN, ancien Pioneer sur le port 8102) : son adresse IP, plusieurs séparées par des virgules. Une IP fixe dans votre box est conseillée.",
+        "de": "Nur für einen Receiver, den der Tab „Entdecken“ nicht findet (anderes Subnetz, VLAN, älterer Pioneer auf Port 8102): seine IP-Adresse, mehrere durch Kommas getrennt. Eine feste IP in deinem Router wird empfohlen.",
+        "es": "Solo para un receptor que la pestaña «Descubrir» no encuentra (otra subred, una VLAN, un Pioneer antiguo en el puerto 8102): su dirección IP, varias separadas por comas. Se recomienda una IP fija en su router."
       },
       "placeholder": {
         "en": "192.168.1.40, 192.168.1.41",

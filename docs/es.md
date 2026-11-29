@@ -2,7 +2,8 @@
 
 Esta integración controla los **receptores AV Onkyo en red** desde Gladys, así
 como los modelos **Integra** y los **Pioneer** recientes que hablan el mismo
-protocolo (eISCP).
+protocolo (eISCP) — y los **Pioneer más antiguos** (2010–2015), que usan el
+antiguo protocolo de Pioneer (ver más abajo).
 
 Todo se queda en **local**: Gladys habla directamente con el receptor en su red
 (puerto 60128). Sin cuenta, sin nube, sin Internet.
@@ -32,6 +33,33 @@ espere un minuto.
 ¿El receptor no aparece? Puede estar en otra subred o en una VLAN: escriba su IP
 en **Direcciones de los receptores** (varias separadas por comas), guarde y
 vuelva a lanzar la búsqueda.
+
+## Receptores Pioneer antiguos (puerto 8102)
+
+Los receptores Pioneer de 2010 a 2015 aproximadamente (VSX-5xx/8xx/9xx,
+SC-LX…, por ejemplo el VSX-528) no hablan eISCP: usan el antiguo protocolo de
+Pioneer en el puerto 8102 (23 en los más antiguos). También funcionan, con
+algunas diferencias:
+
+- La pestaña «Descubrir» no los encuentra: escriba su IP en **Direcciones de los
+  receptores**. Si nada responde en el puerto 60128, la integración prueba por sí
+  sola los puertos de Pioneer; `192.168.1.50:8102` (o `:23`) lo fuerza.
+- Asígneles una **IP fija**, o escriba un nombre de host: este protocolo no da
+  la dirección MAC, así que el dispositivo queda ligado a la dirección escrita.
+- Active la **espera de red** del receptor (ajustes de red); si no, Gladys lo
+  pierde en espera y no puede encenderlo.
+- Un solo dispositivo, la **zona principal**: encendido, volumen, silencio,
+  entrada, modo de audición. Sin zona 2/3, sin reproductor de red, sin
+  presintonías.
+- El volumen sigue la escala del receptor (0 a 185, +12 dB arriba): el ajuste
+  «Escala de volumen» no se aplica, «Volumen máximo» sí (80 % = 148, es decir
+  −6,5 dB en la pantalla).
+- La lista de entradas es la que da el receptor, con los nombres que usted les
+  puso. En la acción de escena «Reproducir una entrada», los nombres estándar
+  eligen la entrada Pioneer equivalente (CD, TV → TV/SAT, BD/DVD → BD…); las
+  entradas HDMI están en la lista del dispositivo.
+- «Enviar un comando ISCP» acepta los comandos traducidos: `PWR`, `MVL`, `AMT`,
+  `SLI`, `LMD`.
 
 ## Ajustes
 
@@ -154,6 +182,7 @@ integración exige 5.3).
 | «Inaccesible» en cuanto pasa a modo de espera | Active la espera de red (ver arriba).                                                                                                            |
 | El volumen no coincide con la pantalla        | Ajuste la «Escala de volumen del receptor» (80 o 200 la mayoría de las veces).                                                                   |
 | Falta una entrada en la lista                 | Los modelos antiguos no anuncian sus entradas: se usa la lista estándar. Use «Enviar un comando ISCP» con `SLIxx`.                               |
+| No se encuentra un Pioneer antiguo            | Vea «Receptores Pioneer antiguos»: escriba su IP, active su espera de red, compruebe que el puerto 8102 responde.                                |
 | Reproducir/Pausa no hacen nada                | Estas teclas controlan el propio reproductor de red/USB/Bluetooth del receptor, no una fuente HDMI.                                              |
 | No hay carátula en la caja de música          | Los modelos antiguos envían sus carátulas como imágenes BMP, que Gladys no puede mostrar. La carátula solo existe para las fuentes de red y USB. |
 

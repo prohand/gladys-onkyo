@@ -10,7 +10,13 @@
 import { createLogger, DEVICE_TRANSPORTS } from '@gladysassistant/integration-sdk';
 import { Receiver } from './onkyo/receiver.js';
 import { probeHost, parseHosts, scanLan } from './onkyo/discovery.js';
-import { inputLabel, percentToVolume, volumeToPercent, ZONE_KEYS } from './onkyo/codes.js';
+import {
+  inputLabel,
+  listeningModeLabel,
+  percentToVolume,
+  volumeToPercent,
+  ZONE_KEYS,
+} from './onkyo/codes.js';
 import {
   buildDevices,
   FEATURES,
@@ -107,7 +113,7 @@ export class ReceiverHub {
           this.publish(receiver, zone, FEATURES.POWER, power);
         }
         if (volume !== null) {
-          const percent = volumeToPercent(volume, this.config.volume_resolution);
+          const percent = volumeToPercent(volume, this.volumeSteps(receiver));
           this.publish(receiver, zone, FEATURES.VOLUME, percent);
         }
         if (source !== null) {
@@ -121,7 +127,7 @@ export class ReceiverHub {
       if (preset !== null) {
         this.publish(receiver, 'main', FEATURES.PRESET, preset);
       }
-      if (receiver.online) {
+      if (receiver.online && receiver.hasNetPlayer) {
         this.publish(receiver, 'main', FEATURES.NOW_PLAYING, {
           text: receiver.nowPlaying || NO_TRACK,
         });
@@ -170,22 +176,39 @@ export class ReceiverHub {
 
   async probeConfiguredHosts() {
     const hosts = parseHosts(this.config.hosts);
-    const found = await Promise.all(hosts.map((target) => this.probe(target)));
+    const found = await Promise.all(
+      hosts.map((target) => this.connectedPioneer(target.host) ?? this.probe(target)),
+    );
     found.forEach((info, index) => {
       if (info) {
         this.ensure(info);
       } else {
-        logger.warn(`No Onkyo receiver answered at ${hosts[index].host}:${hosts[index].port}`);
+        logger.warn(`No receiver answered at ${hosts[index].host}:${hosts[index].port}`);
       }
     });
     return found;
   }
 
   /**
+   * A legacy Pioneer already connected at this address: many take only one
+   * connection on port 8102, a probe would be refused (or drop Gladys).
+   */
+  connectedPioneer(host) {
+    const receiver = this.list.find(
+      (known) => known.protocol === 'pioneer' && known.host === host && known.online,
+    );
+    if (!receiver) {
+      return null;
+    }
+    const { id, port, model, protocol } = receiver;
+    return { id, host, port, model, protocol };
+  }
+
+  /**
    * The Receiver of a MAC address: created and connected the first time,
    * pointed at its new IP when DHCP moved it.
    */
-  ensure({ id, host, port, model }) {
+  ensure({ id, host, port, model, protocol }) {
     const known = this.receivers.get(id);
     if (known) {
       if (host) {
@@ -196,7 +219,7 @@ export class ReceiverHub {
       }
       return known;
     }
-    const receiver = this.createReceiver({ id, host, port, model });
+    const receiver = this.createReceiver({ id, host, port, model, protocol });
     this.receivers.set(id, receiver);
     receiver.on('change', (change) => this.handleChange(receiver, change));
     receiver.on('track', (track) => this.handleTrack(receiver, track));
@@ -328,7 +351,7 @@ export class ReceiverHub {
           receiver,
           zone,
           FEATURES.VOLUME,
-          volumeToPercent(value, this.config.volume_resolution),
+          volumeToPercent(value, this.volumeSteps(receiver)),
         );
         break;
       case 'source':
@@ -377,7 +400,7 @@ export class ReceiverHub {
     this.fireSceneEvent(SCENE_TRIGGERS.SOURCE_CHANGED, {
       device: zoneIds(this.gladys, receiver.id, zone).device,
       source,
-      source_name: inputLabel(source, receiver.description?.inputs),
+      source_name: inputLabel(source, receiver.inputList),
     });
   }
 
@@ -529,11 +552,16 @@ export class ReceiverHub {
     }
   }
 
+  /** Steps of a receiver's volume scale: its protocol's, or the setting. */
+  volumeSteps(receiver) {
+    return receiver.volumeSteps ?? this.config.volume_resolution;
+  }
+
   /** @returns {Promise<number>} the volume really asked, in percent */
   async setVolume(receiver, zone, percent) {
     const { percent: sent, hex } = percentToVolume(
       percent,
-      this.config.volume_resolution,
+      this.volumeSteps(receiver),
       this.config.max_volume,
     );
     if (sent < Number(percent)) {
@@ -545,7 +573,7 @@ export class ReceiverHub {
 
   async volumeStep(receiver, zone, up) {
     const current = receiver.zones[zone].volume;
-    const resolution = this.config.volume_resolution;
+    const resolution = this.volumeSteps(receiver);
     if (
       up &&
       current !== null &&
@@ -581,12 +609,16 @@ export class ReceiverHub {
       host: receiver.host,
       power: state.power,
       volume:
-        state.volume === null ? null : volumeToPercent(state.volume, this.config.volume_resolution),
+        state.volume === null ? null : volumeToPercent(state.volume, this.volumeSteps(receiver)),
       mute: state.mute,
       source: state.source,
-      sourceName: state.source ? inputLabel(state.source, receiver.description?.inputs) : null,
+      sourceName: state.source ? inputLabel(state.source, receiver.inputList) : null,
       inputs: inputOptions(receiver, zone),
       listeningMode: zone === 'main' ? receiver.main.listeningMode : null,
+      listeningModeName:
+        zone === 'main' && receiver.main.listeningMode
+          ? listeningModeLabel(receiver.main.listeningMode, receiver.listeningModes)
+          : null,
       nowPlaying: zone === 'main' ? receiver.nowPlaying : '',
       deviceExternalId: zoneIds(this.gladys, receiver.id, zone).device,
     };
