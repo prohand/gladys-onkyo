@@ -95,7 +95,7 @@ export class EiscpConnection extends EventEmitter {
     socket.setNoDelay?.(true);
     socket.setKeepAlive?.(true, 30000);
 
-    const parse = createParser((message) => {
+    const parse = this.createStreamParser((message) => {
       logger.debug(`${this.host} <- ${message.command}${shorten(message.value)}`);
       this.resolveWaiters(message);
       this.emit('message', message);
@@ -128,6 +128,8 @@ export class EiscpConnection extends EventEmitter {
       clearInterval(this.keepAliveTimer);
       this.rejectWaiters(new Error(`Connection to ${this.address} lost`));
       this.setOnline(false);
+      // Every attempt that ends, connected or not: a probe stops waiting.
+      this.emit('closed');
       this.scheduleReconnect();
     });
   }
@@ -156,6 +158,24 @@ export class EiscpConnection extends EventEmitter {
     }
   }
 
+  // --- Protocol hooks: what goes on the wire (overridden by PioneerConnection) --
+
+  /**
+   * The bytes to write for an ISCP command, or null when this protocol has no
+   * such command. Several buffers are written one after the other, spaced
+   * like separate orders.
+   * @param {string} command
+   * @returns {Buffer | Buffer[] | null}
+   */
+  encode(command) {
+    return buildPacket(command);
+  }
+
+  /** Cut the TCP stream into ISCP messages `{ command, value }`. */
+  createStreamParser(onMessage) {
+    return createParser(onMessage);
+  }
+
   setOnline(online) {
     if (this.online === online) {
       return;
@@ -172,20 +192,43 @@ export class EiscpConnection extends EventEmitter {
     if (!this.online || !this.socket) {
       return Promise.reject(new Error(`Receiver ${this.address} is not connected`));
     }
+    const encoded = this.encode(command);
+    if (encoded === null) {
+      // A question this protocol cannot ask is no error (a refresh asks
+      // everything); an order it cannot carry is.
+      return isQuestion(command)
+        ? Promise.resolve()
+        : Promise.reject(new Error(`${command} is not available on ${this.address}`));
+    }
+    return this.enqueue(command, [encoded].flat());
+  }
+
+  /**
+   * Write buffers after the ones already queued, spaced by the write gap.
+   * @param {string} label what the debug log shows
+   * @param {Buffer[]} buffers
+   */
+  enqueue(label, buffers) {
+    if (!this.online || !this.socket) {
+      return Promise.reject(new Error(`Receiver ${this.address} is not connected`));
+    }
     const socket = this.socket;
-    const write = this.writeQueue.then(
-      () =>
-        new Promise((resolve, reject) => {
-          logger.debug(`${this.host} -> ${command}`);
-          socket.write(buildPacket(command), (err) => {
-            if (err) {
-              reject(err);
-              return;
-            }
-            setTimeout(resolve, this.timings.writeGapMs);
-          });
-        }),
-    );
+    const writeOne = (buffer) =>
+      new Promise((resolve, reject) => {
+        socket.write(buffer, (err) => {
+          if (err) {
+            reject(err);
+            return;
+          }
+          setTimeout(resolve, this.timings.writeGapMs);
+        });
+      });
+    const write = this.writeQueue.then(async () => {
+      logger.debug(`${this.host} -> ${label}`);
+      for (const buffer of buffers) {
+        await writeOne(buffer);
+      }
+    });
     // A failed write must not block the ones queued after it.
     this.writeQueue = write.catch(() => {});
     return write;
@@ -199,6 +242,9 @@ export class EiscpConnection extends EventEmitter {
    */
   query(command, timeoutMs = this.timings.queryTimeoutMs) {
     const prefix = command.slice(0, 3);
+    if (this.encode(command) === null) {
+      return Promise.reject(new Error(`${command} is not available on ${this.address}`));
+    }
     return new Promise((resolve, reject) => {
       const waiter = { prefix, resolve, reject, timer: null };
       waiter.timer = setTimeout(() => {
@@ -234,6 +280,10 @@ export class EiscpConnection extends EventEmitter {
       waiter.reject(err);
     }
   }
+}
+
+function isQuestion(command) {
+  return command.endsWith('QSTN') || command.endsWith('REQ');
 }
 
 // The NRI answer is a whole XML document: not for a log line.

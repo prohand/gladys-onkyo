@@ -139,7 +139,7 @@ export function buildWidgetContent(hub, { settings = {} } = {}) {
           es: 'Modo de audición',
         },
         icon: 'sliders',
-        value: clip(listeningModeLabel(zone.listeningMode), 40),
+        value: clip(zone.listeningModeName ?? listeningModeLabel(zone.listeningMode), 40),
         color: WIDGET_COLORS.NEUTRAL,
       });
     }

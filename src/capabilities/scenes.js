@@ -58,7 +58,7 @@ export const SCENE_ACTIONS = {
       throw new Error('The listening mode belongs to the main zone');
     }
     await receiver.setListeningMode(String(fields.mode));
-    return { mode: listeningModeLabel(String(fields.mode)) };
+    return { mode: listeningModeLabel(String(fields.mode), receiver.listeningModes) };
   },
 
   async send_command(hub, fields) {

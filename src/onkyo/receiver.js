@@ -10,7 +10,10 @@
 import { EventEmitter } from 'node:events';
 import { createLogger, MUSIC_PLAYBACK_STATE } from '@gladysassistant/integration-sdk';
 import { EiscpConnection } from './connection.js';
+import { PioneerConnection } from './pioneerConnection.js';
 import {
+  INPUTS,
+  LISTENING_MODES,
   MAIN_ONLY,
   NET_KEYS,
   PLAYBACK_KEYS,
@@ -43,10 +46,21 @@ export class Receiver extends EventEmitter {
    * @param {string} options.host
    * @param {number} [options.port]
    * @param {string} [options.model]
+   * @param {'eiscp' | 'pioneer'} [options.protocol] `pioneer`: the legacy Pioneer
+   *   protocol (port 8102, see pioneer.js), for models older than eISCP
    * @param {object} [options.connection] an EiscpConnection-like object, for the tests
    * @param {number} [options.describeTimeoutMs] how long to wait for the NRI answer
    */
-  constructor({ id, host, port, model = '', connection, describeTimeoutMs = 5000, ...rest }) {
+  constructor({
+    id,
+    host,
+    port,
+    model = '',
+    protocol = 'eiscp',
+    connection,
+    describeTimeoutMs = 5000,
+    ...rest
+  }) {
     super();
     this.id = id;
     this.describeTimeoutMs = describeTimeoutMs;
@@ -72,7 +86,8 @@ export class Receiver extends EventEmitter {
     this.jacketArt = new JacketArt();
     this.lastTrack = null;
     this.trackTimer = null;
-    this.connection = connection ?? new EiscpConnection({ host, port, ...rest });
+    const Link = protocol === 'pioneer' ? PioneerConnection : EiscpConnection;
+    this.connection = connection ?? new Link({ host, port, ...rest });
     this.connection.on('message', (message) => this.handleMessage(message));
     this.connection.on('online', () => {
       this.emit('online');
@@ -91,6 +106,39 @@ export class Receiver extends EventEmitter {
 
   get online() {
     return this.connection.online;
+  }
+
+  /** `eiscp`, or `pioneer` for the legacy Pioneer protocol. */
+  get protocol() {
+    return this.connection.protocol ?? 'eiscp';
+  }
+
+  /** The network player (NTC, NST, NTI...) and tuner presets: eISCP only. */
+  get hasNetPlayer() {
+    return this.protocol === 'eiscp';
+  }
+
+  /**
+   * Steps of the volume scale when the protocol fixes it (185 on a legacy
+   * Pioneer), null when the user's setting says (eISCP models differ).
+   */
+  get volumeSteps() {
+    return this.connection.volumeSteps ?? null;
+  }
+
+  /** The inputs of this protocol, when the receiver did not list its own. */
+  get fallbackInputs() {
+    return this.connection.inputs ?? INPUTS;
+  }
+
+  /** The inputs to name the codes with: the receiver's own, or the protocol's. */
+  get inputList() {
+    const declared = this.description?.inputs ?? [];
+    return declared.length > 0 ? declared : this.fallbackInputs;
+  }
+
+  get listeningModes() {
+    return this.connection.listeningModes ?? LISTENING_MODES;
   }
 
   get label() {
@@ -144,6 +192,16 @@ export class Receiver extends EventEmitter {
 
   /** Ask the receiver to describe itself (NRI). Older models never answer. */
   async describe() {
+    if (this.connection.describe) {
+      // A legacy Pioneer has no NRI: its link asks the same things its own way.
+      const description = await this.connection
+        .describe(Math.min(this.describeTimeoutMs, 1500))
+        .catch(() => null);
+      if (description) {
+        this.setDescription(description);
+      }
+      return this.description;
+    }
     try {
       // The answer goes through handleMessage like any other (it runs before
       // this await resumes), which is what fills `this.description`.
@@ -193,17 +251,21 @@ export class Receiver extends EventEmitter {
       case 'NRI': {
         const description = parseNri(value);
         if (description) {
-          this.description = description;
-          if (description.model && !this.model) {
-            this.model = description.model;
-          }
-          this.emit('description', description);
+          this.setDescription(description);
         }
         break;
       }
       default:
         break;
     }
+  }
+
+  setDescription(description) {
+    this.description = description;
+    if (description.model && !this.model) {
+      this.model = description.model;
+    }
+    this.emit('description', description);
   }
 
   update(zone, key, value) {

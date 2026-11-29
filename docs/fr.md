@@ -2,7 +2,8 @@
 
 Cette intégration pilote depuis Gladys les **amplis audio-vidéo Onkyo** reliés au
 réseau, ainsi que les **Integra** et les **Pioneer** récents qui parlent le même
-protocole (eISCP).
+protocole (eISCP) — et les **Pioneer plus anciens** (2010–2015) qui utilisent
+l'ancien protocole Pioneer (voir plus bas).
 
 Tout reste **en local** : Gladys parle directement à l'ampli sur votre réseau
 (port 60128). Pas de compte, pas de cloud, pas d'Internet.
@@ -32,6 +33,32 @@ minute.
 L'ampli n'apparaît pas ? Il est peut-être sur un autre sous-réseau ou un VLAN :
 saisissez son IP dans **Adresses des amplis** (plusieurs séparées par des
 virgules), enregistrez, puis relancez la découverte.
+
+## Anciens amplis Pioneer (port 8102)
+
+Les amplis Pioneer d'environ 2010 à 2015 (VSX-5xx/8xx/9xx, SC-LX…, par exemple
+le VSX-528) ne parlent pas eISCP : ils utilisent l'ancien protocole Pioneer sur
+le port 8102 (23 sur les plus anciens). Ils marchent aussi, avec quelques
+différences :
+
+- L'onglet Découverte ne les trouve pas : saisissez leur IP dans **Adresses des
+  amplis**. Si rien ne répond sur le port 60128, l'intégration essaie d'elle-même
+  les ports Pioneer ; `192.168.1.50:8102` (ou `:23`) le force.
+- Donnez-leur une **IP fixe**, ou saisissez un nom d'hôte : ce protocole ne
+  donne pas l'adresse MAC, l'appareil est donc lié à l'adresse saisie.
+- Activez la **Veille réseau** de l'ampli (réglages réseau), sinon Gladys le
+  perd en veille et ne peut pas l'allumer.
+- Un seul appareil, la **zone principale** : marche, volume, sourdine, entrée,
+  mode d'écoute. Pas de zone 2/3, pas de lecteur réseau, pas de préréglage tuner.
+- Le volume suit l'échelle de l'ampli (0 à 185, +12 dB en haut) : le réglage
+  « Échelle de volume » ne s'applique pas, « Volume maximal » si (80 % = 148,
+  soit −6,5 dB à l'écran).
+- La liste des entrées est celle que donne l'ampli, avec les noms que vous avez
+  choisis. Dans l'action de scène « Jouer une entrée », les noms standard
+  choisissent l'entrée Pioneer correspondante (CD, TV → TV/SAT, BD/DVD → BD…) ;
+  les entrées HDMI sont dans la liste de l'appareil.
+- « Envoyer une commande ISCP » accepte les commandes traduites : `PWR`, `MVL`,
+  `AMT`, `SLI`, `LMD`.
 
 ## Réglages
 
@@ -150,6 +177,7 @@ formulaire demande Gladys 5.2 ou plus récent (l'intégration demande 5.3).
 | « Injoignable » dès que l'ampli est en veille | Activez la veille réseau (voir plus haut).                                                                                                     |
 | Le volume ne correspond pas à l'affichage     | Réglez « Échelle de volume de l'ampli » (80 ou 200 le plus souvent).                                                                           |
 | Une entrée manque dans la liste               | Les anciens modèles n'annoncent pas leurs entrées : la liste standard est utilisée. Utilisez « Envoyer une commande ISCP » avec `SLIxx`.       |
+| Un ancien Pioneer n'est pas trouvé            | Voir « Anciens amplis Pioneer » : saisissez son IP, activez sa veille réseau, vérifiez que le port 8102 répond.                                |
 | Lecture/Pause sans effet                      | Ces touches pilotent le lecteur réseau/USB/Bluetooth de l'ampli, pas une source HDMI.                                                          |
 | Pas de pochette dans la boîte musique         | Les anciens modèles envoient leurs pochettes en BMP, que Gladys ne sait pas afficher. La pochette n'existe que pour les sources réseau et USB. |
 
