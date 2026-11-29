@@ -6,6 +6,8 @@ All notable changes to this integration are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-11-29
+
 ### Added
 
 - Older Pioneer receivers (about 2010–2015: VSX-528, VSX-5xx/8xx/9xx, SC-LX…) that speak Pioneer's legacy protocol on port 8102 (or 23) instead of eISCP (#1). Type the receiver's IP in **Receiver addresses**: when nothing answers on port 60128, the Pioneer ports are tried (`IP:8102` forces it). Main zone only: power, volume (the receiver's 0–185 scale, under the maximum volume), mute, input (the receiver's own list and names) and listening mode, all confirmed by the receiver. No discovery, zone 2/3 or network player on this protocol.
@@ -76,7 +78,8 @@ All notable changes to this integration are documented here. The format follows
 - Transport badge per device (`local` / `unreachable`) and a connection status that names the unreachable receivers.
 - `SECURITY.md`, `CHANGELOG.md`, `CLAUDE.md`, CI (format, lint, tests on Node 22 and 24, store checks and Docker build on pull requests), Dependabot, UI-driven releases with GitHub Releases.
 
-[Unreleased]: https://github.com/prohand/gladys-onkyo/compare/v1.3.3...HEAD
+[Unreleased]: https://github.com/prohand/gladys-onkyo/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/prohand/gladys-onkyo/compare/v1.3.3...v1.4.0
 [1.3.3]: https://github.com/prohand/gladys-onkyo/compare/v1.3.2...v1.3.3
 [1.3.2]: https://github.com/prohand/gladys-onkyo/compare/v1.3.1...v1.3.2
 [1.3.1]: https://github.com/prohand/gladys-onkyo/compare/v1.3.0...v1.3.1
