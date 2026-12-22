@@ -1,6 +1,6 @@
 {
   "name": "gladys-onkyo",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "description": "Gladys Assistant external integration for Onkyo, Integra and Pioneer network AV receivers (eISCP).",
   "type": "module",
